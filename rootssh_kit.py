@@ -604,6 +604,7 @@ class _FixipHandler(BaseHTTPRequestHandler):
             given = (parse_qs(parsed.query).get("t") or [""])[0]
             if not given or not secrets.compare_digest(given.encode("utf-8", "replace"), fixip_token().encode("utf-8")):
                 self._respond(404, b"not found")
+                _service_log(f"REPORT -> 404 (invalid token) from {self.client_address[0]}")
                 return
             stage = re.sub(r"[^A-Za-z0-9_.:-]", "_", (parse_qs(parsed.query).get("stage") or [""])[0])[:120]
             self._respond(200, b"ok")
