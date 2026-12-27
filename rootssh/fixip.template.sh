@@ -7,7 +7,7 @@ RES=/tmp/rev_res.txt
 log(){ echo "$@" >> "$RES"; }
 # HTTP 状态回报：每一步往电脑发一条，断在哪一目了然
 report(){
-  for H in __PC_IPS__ 192.168.137.1; do
+  for H in __PC_IPS__; do
     curl -s -m 3 "http://$H:__HTTP_PORT__/report?t=__FIXIP_TOKEN__&stage=$1" >/dev/null 2>&1 && break
   done
 }
@@ -57,7 +57,7 @@ SSH=/usr/bin/ssh
 KEY=/home/tesla/.ssh/id_rev
 CONF=/home/tesla/.ssh/sshd_tesla.conf
 report(){
-  for H in __PC_IPS__ 192.168.137.1; do
+  for H in __PC_IPS__; do
     curl -s -m 3 "http://$H:__HTTP_PORT__/report?t=__FIXIP_TOKEN__&stage=$1" >/dev/null 2>&1 && break
   done
 }
@@ -74,7 +74,7 @@ while true; do
   CAND=""
   IPMAC=$(ip neigh 2>/dev/null | awk '$5=="__PC_MAC__" {print $1}' | head -1)
   [ -n "$IPMAC" ] && CAND="$IPMAC "
-  CAND="$CAND __PC_IPS__ 192.168.137.1"
+  CAND="$CAND __PC_IPS__"
   for H in $CAND; do
     [ -n "$H" ] || continue
     echo "$(date) try $H" >> "$LOG"
