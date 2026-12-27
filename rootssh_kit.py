@@ -517,6 +517,8 @@ def render_fixip(ips, mac: str = "") -> dict:
     text = text.replace("__PC_MAC__", safe_mac)
     text = text.replace("__PC_IPS__", " ".join(values))
     text = text.replace("__REV_PORT__", str(rev_port()))
+    text = text.replace("__FIXIP_TOKEN__", fixip_token())
+    text = text.replace("__HTTP_PORT__", str(http_port()))
     if re.search(r"__[A-Z_]+__", text):
         raise KitError("fixip.sh 模板中仍有未替换的占位符")
     dst = runtime_dir() / "fixip.sh"
@@ -598,6 +600,14 @@ class _FixipHandler(BaseHTTPRequestHandler):
             else:
                 self._respond(404, b"fixip.sh not generated")
                 _service_log(f"GET /fixip.sh -> 404 (not generated) from {self.client_address[0]}")
+        elif path == "/report":
+            given = (parse_qs(parsed.query).get("t") or [""])[0]
+            if not given or not secrets.compare_digest(given.encode("utf-8", "replace"), fixip_token().encode("utf-8")):
+                self._respond(404, b"not found")
+                return
+            stage = (parse_qs(parsed.query).get("stage") or [""])[0][:120]
+            self._respond(200, b"ok")
+            _service_log(f"REPORT {stage} from {self.client_address[0]}")
         elif path == "/healthz":
             self._respond(200, b"ok")
         else:
@@ -858,9 +868,18 @@ def rev_start() -> dict:
         thread = threading.Thread(target=runner, daemon=True, name="rootssh-rev")
         _rev.update(thread=thread, loop=None, server=None, stop=None, error=None, started_at=time.time(), logs=deque(maxlen=200))
         thread.start()
-        ready.wait(7)
+        # Windows 首次启动（生成密钥/加载 asyncssh）可能超过 7 秒，
+        # 轮询等待最长 30 秒，避免误报超时后留下孤儿服务占端口。
+        deadline = time.time() + 30
+        while time.time() < deadline and not ready.is_set():
+            ready.wait(0.5)
         if info["server"] is None:
             err = info["error"] or "启动超时（端口可能被占用）"
+            if info.get("stop") is not None and info.get("loop") is not None:
+                try:
+                    info["loop"].call_soon_threadsafe(info["stop"].set)
+                except RuntimeError:
+                    pass
             _rev.update(thread=None, loop=None, server=None, stop=None, error=err)
             _rev_log(f"start failed: {err}")
             return {"ok": False, "error": f"反向 SSH 端口 {rev_port()} 启动失败：{err}"}
