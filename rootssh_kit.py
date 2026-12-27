@@ -511,7 +511,8 @@ def render_fixip(ips, mac: str = "") -> dict:
     tesla_pub = " ".join(Path(str(keys["tesla"]) + ".pub").read_text(encoding="utf-8").split()[:2])
     rev_priv = keys["rev"].read_text(encoding="utf-8").strip()
     safe_mac = mac.lower() if re.match(r"^[0-9a-f]{2}(:[0-9a-f]{2}){5}$", (mac or "").lower()) else "no-mac"
-    text = FIXIP_TEMPLATE.read_text(encoding="utf-8")
+    # Windows 上 git autocrlf 可能把模板转成 CRLF，车机 sh 解析会失败；统一转 LF
+    text = FIXIP_TEMPLATE.read_text(encoding="utf-8").replace("\r\n", "\n").replace("\r", "\n")
     text = text.replace("__TESLA_AUTH_PUBKEY__", tesla_pub)
     text = text.replace("__REV_PRIVATE_KEY__", rev_priv)
     text = text.replace("__PC_MAC__", safe_mac)
