@@ -8,7 +8,7 @@ log(){ echo "$@" >> "$RES"; }
 # HTTP 状态回报：每一步往电脑发一条，断在哪一目了然
 report(){
   for H in __PC_IPS__; do
-    curl -s -m 3 "http://$H:__HTTP_PORT__/report?t=__FIXIP_TOKEN__&stage=$1" >/dev/null 2>&1 && break
+    curl -s -m 1 "http://$H:__HTTP_PORT__/report?t=__FIXIP_TOKEN__&stage=$1" >/dev/null 2>&1 && break
   done
 }
 log "=== fixip setup $(date) ==="
@@ -50,15 +50,19 @@ chown -R tesla:tesla /home/tesla/.ssh
 cat > /home/tesla/revwatch.sh.new <<'EOF'
 #!/bin/sh
 PIDFILE=/tmp/revwatch.pid
+if [ -f "$PIDFILE" ]; then
+  P=$(cat "$PIDFILE" 2>/dev/null)
+  if [ -n "$P" ] && [ "$P" != "$$" ] && kill -0 "$P" 2>/dev/null && grep -qa revwatch "/proc/$P/cmdline" 2>/dev/null; then exit 0; fi
+fi
 echo $$ > "$PIDFILE"
-trap 'rm -f "$PIDFILE"' EXIT
+trap '[ "$(cat "$PIDFILE" 2>/dev/null)" = "$$" ] && rm -f "$PIDFILE"' EXIT
 LOG=/home/tesla/revwatch.log
 SSH=/usr/bin/ssh
 KEY=/home/tesla/.ssh/id_rev
 CONF=/home/tesla/.ssh/sshd_tesla.conf
 report(){
   for H in __PC_IPS__; do
-    curl -s -m 3 "http://$H:__HTTP_PORT__/report?t=__FIXIP_TOKEN__&stage=$1" >/dev/null 2>&1 && break
+    curl -s -m 1 "http://$H:__HTTP_PORT__/report?t=__FIXIP_TOKEN__&stage=$1" >/dev/null 2>&1 && break
   done
 }
 echo "=== revwatch start $(date) ===" >> "$LOG"
@@ -101,7 +105,7 @@ mv -f /home/tesla/revwatch.sh.new /home/tesla/revwatch.sh
 
 OLD_PID=$(cat /tmp/revwatch.pid 2>/dev/null)
 if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null; then
-  if grep -q revwatch "/proc/$OLD_PID/cmdline" 2>/dev/null; then
+  if grep -qa revwatch "/proc/$OLD_PID/cmdline" 2>/dev/null; then
     log "killing old watchdog pid=$OLD_PID"
     report kill_old_revwatch
     kill "$OLD_PID" 2>/dev/null

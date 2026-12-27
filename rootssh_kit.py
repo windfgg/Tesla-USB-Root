@@ -605,7 +605,7 @@ class _FixipHandler(BaseHTTPRequestHandler):
             if not given or not secrets.compare_digest(given.encode("utf-8", "replace"), fixip_token().encode("utf-8")):
                 self._respond(404, b"not found")
                 return
-            stage = (parse_qs(parsed.query).get("stage") or [""])[0][:120]
+            stage = re.sub(r"[^A-Za-z0-9_.:-]", "_", (parse_qs(parsed.query).get("stage") or [""])[0])[:120]
             self._respond(200, b"ok")
             _service_log(f"REPORT {stage} from {self.client_address[0]}")
         elif path == "/healthz":
